@@ -1,0 +1,30 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# redis: Start Redis server
+
+set -e
+
+echo "[redis] Starting Redis..."
+
+# Source environment for Redis password
+if [ -f /config/.env ]; then
+    set -a
+    source /config/.env
+    set +a
+fi
+
+# Create log directory
+mkdir -p /app/logs/redis
+chown redis:redis /app/logs/redis
+
+# Update Redis password in config
+if [ -n "$REDIS_PASSWORD" ]; then
+    sed -i "s/^# *requirepass .*/requirepass ${REDIS_PASSWORD}/" /etc/redis/redis.conf
+    sed -i "s/^requirepass .*/requirepass ${REDIS_PASSWORD}/" /etc/redis/redis.conf
+fi
+
+# Start Redis in foreground
+exec redis-server /etc/redis/redis.conf \
+    --dir /app/data/redis \
+    --logfile /app/logs/redis/redis.log \
+    --daemonize no

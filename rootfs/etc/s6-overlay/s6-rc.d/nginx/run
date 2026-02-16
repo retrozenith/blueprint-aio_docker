@@ -1,0 +1,17 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# nginx: Start Nginx web server
+
+set -e
+
+echo "[nginx] Starting Nginx..."
+
+# Ensure log directory exists
+mkdir -p /app/logs/nginx
+chown abc:abc /app/logs/nginx
+
+# Remove any stale PID file
+rm -f /run/nginx.pid
+
+# Start Nginx in foreground
+exec nginx -g 'daemon off;'

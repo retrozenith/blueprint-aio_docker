@@ -1,0 +1,176 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>BlueprintAIO</Name>
+  <Repository>ghcr.io/retrozenith/blueprint-aio_docker:latest</Repository>
+  <Registry>https://ghcr.io/</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>bash</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/retrozenith/blueprint-aio_docker/issues</Support>
+  <Project>https://blueprint.zip</Project>
+  <Overview>
+    Blueprint AIO - All-in-one Pterodactyl Panel with Blueprint Framework.
+    
+    Includes:
+    - Pterodactyl Panel (latest stable)
+    - Blueprint Framework
+    - MariaDB Database
+    - Redis Cache
+    - Nginx Web Server
+    - PHP 8.3
+    
+    Everything you need in a single container!
+    
+    First-time setup:
+    1. Set your APP_URL to your domain or IP
+    2. Set admin credentials
+    3. Access the web interface
+    4. Upload extensions to the extensions folder
+    
+    Default Ports:
+    - WebUI: 80 (change if needed)
+    
+    Important Paths:
+    - Config: /mnt/user/appdata/blueprint-aio/config
+    - Data: /mnt/user/appdata/blueprint-aio/data
+    - Extensions: /mnt/user/appdata/blueprint-aio/extensions
+    - Backups: /mnt/user/appdata/blueprint-aio/backups
+  </Overview>
+  <Category>GameServers: Status:Stable</Category>
+  <WebUI>http://[IP]:[PORT:80]</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/retrozenith/blueprint-aio_docker/main/unraid-template.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/BlueprintFramework/main/main/.github/assets/icon.png</Icon>
+  <ExtraParams>--health-cmd=/app/scripts/healthcheck.sh --health-interval=30s --health-timeout=10s --health-start-period=90s --health-retries=3</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DateInstalled/>
+  <DonateText>Support Blueprint Framework</DonateText>
+  <DonateLink>https://hcb.hackclub.com/donations/start/blueprint</DonateLink>
+  <Requires/>
+  <Config Name="WebUI Port" Target="80" Default="8080" Mode="tcp" Description="Web interface port" Type="Port" Display="always" Required="true" Mask="false">8080</Config>
+  
+  <!-- Path Mappings -->
+  <Config Name="Config Directory" Target="/config" Default="/mnt/user/appdata/blueprint-aio/config" Mode="rw" Description="Configuration files" Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/blueprint-aio/config</Config>
+  <Config Name="Data Directory" Target="/app/data" Default="/mnt/user/appdata/blueprint-aio/data" Mode="rw" Description="Database and persistent data" Type="Path" Display="advanced" Required="true" Mask="false">/mnt/user/appdata/blueprint-aio/data</Config>
+  <Config Name="Extensions Directory" Target="/app/extensions" Default="/mnt/user/appdata/blueprint-aio/extensions" Mode="rw" Description="Blueprint extensions upload folder" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/blueprint-aio/extensions</Config>
+  <Config Name="Logs Directory" Target="/app/logs" Default="/mnt/user/appdata/blueprint-aio/logs" Mode="rw" Description="Application logs" Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/blueprint-aio/logs</Config>
+  <Config Name="Backups Directory" Target="/app/data/backups" Default="/mnt/user/appdata/blueprint-aio/backups" Mode="rw" Description="Automatic backups" Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/blueprint-aio/backups</Config>
+  
+  <!-- Application Settings -->
+  <Config Name="APP_URL" Target="APP_URL" Default="http://localhost:8080" Mode="" Description="Full URL to your panel (include http:// or https://)" Type="Variable" Display="always" Required="true" Mask="false">http://localhost:8080</Config>
+  <Config Name="APP_TIMEZONE" Target="APP_TIMEZONE" Default="UTC" Mode="" Description="Application timezone (e.g., America/New_York)" Type="Variable" Display="advanced" Required="false" Mask="false">UTC</Config>
+  
+  <!-- Admin User (First Time Setup) -->
+  <Config Name="Admin Email" Target="ADMIN_EMAIL" Default="admin@example.com" Mode="" Description="Admin user email address (first-time setup)" Type="Variable" Display="always" Required="true" Mask="false">admin@example.com</Config>
+  <Config Name="Admin Username" Target="ADMIN_USERNAME" Default="admin" Mode="" Description="Admin username (first-time setup)" Type="Variable" Display="always" Required="false" Mask="false">admin</Config>
+  <Config Name="Admin Password" Target="ADMIN_PASSWORD" Default="" Mode="" Description="Admin password (first-time setup) - IMPORTANT: Change this!" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Admin First Name" Target="ADMIN_FIRSTNAME" Default="Admin" Mode="" Description="Admin first name (first-time setup)" Type="Variable" Display="advanced" Required="false" Mask="false">Admin</Config>
+  <Config Name="Admin Last Name" Target="ADMIN_LASTNAME" Default="User" Mode="" Description="Admin last name (first-time setup)" Type="Variable" Display="advanced" Required="false" Mask="false">User</Config>
+  
+  <!-- Database Settings (Auto-generated if not provided) -->
+  <Config Name="Database Name" Target="DB_DATABASE" Default="pterodactyl" Mode="" Description="Database name" Type="Variable" Display="advanced" Required="false" Mask="false">pterodactyl</Config>
+  <Config Name="Database User" Target="DB_USERNAME" Default="pterodactyl" Mode="" Description="Database username" Type="Variable" Display="advanced" Required="false" Mask="false">pterodactyl</Config>
+  <Config Name="Database Password" Target="DB_PASSWORD" Default="" Mode="" Description="Database password (auto-generated if empty)" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  
+  <!-- Redis Settings -->
+  <Config Name="Redis Password" Target="REDIS_PASSWORD" Default="" Mode="" Description="Redis password (auto-generated if empty)" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  
+  <!-- Container User -->
+  <Config Name="PUID" Target="PUID" Default="911" Mode="" Description="User ID for file ownership" Type="Variable" Display="advanced" Required="false" Mask="false">911</Config>
+  <Config Name="PGID" Target="PGID" Default="911" Mode="" Description="Group ID for file ownership" Type="Variable" Display="advanced" Required="false" Mask="false">911</Config>
+  
+  <!-- Backup Settings -->
+  <Config Name="Enable Backups" Target="BACKUP_ENABLED" Default="true" Mode="" Description="Enable automatic backups" Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Backup Schedule" Target="BACKUP_SCHEDULE" Default="0 2 * * *" Mode="" Description="Backup cron schedule (default: daily at 2 AM)" Type="Variable" Display="advanced" Required="false" Mask="false">0 2 * * *</Config>
+  
+  <!-- Update Settings -->
+  <Config Name="Auto Update Panel" Target="AUTO_UPDATE_PANEL" Default="false" Mode="" Description="Automatically update Pterodactyl Panel (not recommended)" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  
+  <!-- Debug Settings -->
+  <Config Name="Debug Mode" Target="APP_DEBUG" Default="false" Mode="" Description="Enable debug mode (set to true for troubleshooting)" Type="Variable" Display="advanced" Required="false" Mask="false">false</Config>
+  
+  <!-- Change Log -->
+  <Changes>
+    ###v1.0.0 (2026-01-22)
+    - Initial release
+    - Pterodactyl Panel v1.11.7
+    - Blueprint Framework beta-2024-12
+    - MariaDB 10.11
+    - Redis 7.2
+    - PHP 8.3
+    - Nginx 1.24
+    - Automatic backups
+    - Health checks
+    - Extension auto-installer
+  </Changes>
+  
+  <!-- Readme -->
+  <Readme>
+    # Blueprint AIO - Quick Start Guide
+    
+    ## First Time Setup
+    
+    1. **Set your APP_URL**: Use your domain or server IP (e.g., http://192.168.1.100:8080)
+    2. **Set Admin Credentials**: Choose a strong password for the admin account
+    3. **Start the container**
+    4. **Wait 60-90 seconds** for first-time initialization
+    5. **Access the web interface** at your APP_URL
+    6. **Login** with your admin credentials
+    
+    ## Installing Extensions
+    
+    1. Download `.blueprint` files from https://blueprint.zip/browse
+    2. Upload them to: `/mnt/user/appdata/blueprint-aio/extensions/`
+    3. Extensions will auto-install on next container restart
+    4. Or manually install via console: `docker exec -it BlueprintAIO blueprint -install extension-name`
+    
+    ## Backups
+    
+    Automatic backups are stored in `/mnt/user/appdata/blueprint-aio/backups/`
+    - Daily backups: Kept for 7 days
+    - Weekly backups: Kept for 4 weeks
+    - Monthly backups: Kept for 3 months
+    
+    ## Manual Commands
+    
+    ```bash
+    # Install extension
+    docker exec -it BlueprintAIO blueprint -install extension-name
+    
+    # Remove extension
+    docker exec -it BlueprintAIO blueprint -remove extension-name
+    
+    # Manual backup
+    docker exec -it BlueprintAIO /app/scripts/backup.sh
+    
+    # View logs
+    docker exec -it BlueprintAIO tail -f /app/logs/nginx/access.log
+    
+    # Access panel CLI
+    docker exec -it BlueprintAIO bash
+    cd /app/www
+    php artisan [command]
+    ```
+    
+    ## Troubleshooting
+    
+    **Container won't start:**
+    - Check logs: `docker logs BlueprintAIO`
+    - Verify all required variables are set
+    - Ensure ports aren't already in use
+    
+    **Can't login:**
+    - Verify admin credentials in container variables
+    - Reset password: `docker exec -it BlueprintAIO php artisan p:user:make`
+    
+    **Database issues:**
+    - Check MariaDB logs: `/mnt/user/appdata/blueprint-aio/logs/mariadb/error.log`
+    
+    ## Support
+    
+    - GitHub Issues: https://github.com/retrozenith/blueprint-aio_docker/issues
+    - Blueprint Discord: https://discord.gg/blueprint
+    - Documentation: https://blueprint.zip/docs
+  </Readme>
+</Container>

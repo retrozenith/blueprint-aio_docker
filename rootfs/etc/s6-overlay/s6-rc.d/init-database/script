@@ -1,0 +1,132 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# init-database: Set up database, run migrations, create admin user
+
+set -e
+
+echo "[init-database] Waiting for MariaDB to be ready..."
+
+# Wait for MariaDB to accept connections (up to 60 seconds)
+for i in $(seq 1 30); do
+    if mysqladmin ping --socket=/var/run/mysqld/mysqld.sock --silent 2>/dev/null; then
+        echo "[init-database] MariaDB is ready"
+        break
+    fi
+    if [ "$i" -eq 30 ]; then
+        echo "[init-database] ERROR: MariaDB failed to start within 60 seconds"
+        exit 1
+    fi
+    echo "[init-database] Waiting for MariaDB... (attempt $i/30)"
+    sleep 2
+done
+
+# Source any generated environment variables
+if [ -f /config/.env ]; then
+    set -a
+    source /config/.env
+    set +a
+fi
+
+# Set defaults
+DB_DATABASE="${DB_DATABASE:-pterodactyl}"
+DB_USERNAME="${DB_USERNAME:-pterodactyl}"
+DB_PASSWORD="${DB_PASSWORD:-pterodactyl}"
+
+# Create database and user if they don't exist
+echo "[init-database] Setting up database and user..."
+mysql --socket=/var/run/mysqld/mysqld.sock -u root <<EOF
+CREATE DATABASE IF NOT EXISTS \`${DB_DATABASE}\`;
+CREATE USER IF NOT EXISTS '${DB_USERNAME}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+CREATE USER IF NOT EXISTS '${DB_USERNAME}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${DB_DATABASE}\`.* TO '${DB_USERNAME}'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON \`${DB_DATABASE}\`.* TO '${DB_USERNAME}'@'localhost';
+FLUSH PRIVILEGES;
+EOF
+
+echo "[init-database] Database and user created"
+
+# Configure Pterodactyl .env file
+cd /app/www
+
+if [ ! -f .env ]; then
+    cp .env.example .env
+fi
+
+# Generate APP_KEY if not set (init-config creates .env but can't generate key
+# because Redis isn't running yet — we do it here where Redis IS available)
+CURRENT_KEY=$(grep '^APP_KEY=' .env | cut -d'=' -f2-)
+if [ -z "$CURRENT_KEY" ] || [ "$CURRENT_KEY" = "" ]; then
+    echo "[init-database] Generating application encryption key..."
+    php artisan key:generate --force
+fi
+
+# Update database configuration in .env
+sed -i "s|^DB_HOST=.*|DB_HOST=127.0.0.1|" .env
+sed -i "s|^DB_PORT=.*|DB_PORT=3306|" .env
+sed -i "s|^DB_DATABASE=.*|DB_DATABASE=${DB_DATABASE}|" .env
+sed -i "s|^DB_USERNAME=.*|DB_USERNAME=${DB_USERNAME}|" .env
+sed -i "s|^DB_PASSWORD=.*|DB_PASSWORD=${DB_PASSWORD}|" .env
+
+# Update Redis configuration
+REDIS_PASSWORD="${REDIS_PASSWORD:-}"
+sed -i "s|^REDIS_HOST=.*|REDIS_HOST=127.0.0.1|" .env
+sed -i "s|^REDIS_PORT=.*|REDIS_PORT=6379|" .env
+sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PASSWORD}|" .env
+
+# Update cache/session/queue drivers
+sed -i "s|^CACHE_DRIVER=.*|CACHE_DRIVER=redis|" .env
+sed -i "s|^SESSION_DRIVER=.*|SESSION_DRIVER=redis|" .env
+sed -i "s|^QUEUE_CONNECTION=.*|QUEUE_CONNECTION=redis|" .env
+
+# Update APP_URL if provided
+if [ -n "$APP_URL" ]; then
+    sed -i "s|^APP_URL=.*|APP_URL=${APP_URL}|" .env
+fi
+
+# Update timezone if provided
+if [ -n "$APP_TIMEZONE" ]; then
+    sed -i "s|^APP_TIMEZONE=.*|APP_TIMEZONE=${APP_TIMEZONE}|" .env
+fi
+
+# Clear any stale config cache before migrations
+php artisan config:clear 2>/dev/null || true
+
+# Run migrations
+echo "[init-database] Running database migrations..."
+php artisan migrate --force --seed 2>&1 || {
+    echo "[init-database] WARNING: Migration had issues, retrying with just migrate..."
+    php artisan migrate --force 2>&1 || true
+}
+
+# Create admin user if specified and doesn't exist yet
+if [ -n "$ADMIN_EMAIL" ] && [ -n "$ADMIN_PASSWORD" ]; then
+    echo "[init-database] Checking for existing admin user..."
+
+    USER_COUNT=$(mysql --socket=/var/run/mysqld/mysqld.sock -u root -N -e \
+        "SELECT COUNT(*) FROM \`${DB_DATABASE}\`.users WHERE email='${ADMIN_EMAIL}';" 2>/dev/null || echo "0")
+
+    if [ "$USER_COUNT" = "0" ]; then
+        echo "[init-database] Creating admin user..."
+        php artisan p:user:make \
+            --email="${ADMIN_EMAIL}" \
+            --username="${ADMIN_USERNAME:-admin}" \
+            --name-first="${ADMIN_FIRSTNAME:-Admin}" \
+            --name-last="${ADMIN_LASTNAME:-User}" \
+            --password="${ADMIN_PASSWORD}" \
+            --admin=1 \
+            --no-interaction 2>&1 || {
+                echo "[init-database] WARNING: Admin user creation had issues (may already exist)"
+            }
+        echo "[init-database] Admin user created successfully"
+    else
+        echo "[init-database] Admin user already exists, skipping"
+    fi
+fi
+
+# Optimize application
+echo "[init-database] Optimizing application..."
+php artisan config:cache 2>/dev/null || true
+php artisan view:cache 2>/dev/null || true
+php artisan route:cache 2>/dev/null || true
+
+echo "[init-database] Database initialization complete"

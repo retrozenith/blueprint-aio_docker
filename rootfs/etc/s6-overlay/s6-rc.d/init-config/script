@@ -1,0 +1,94 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# init-config: First-run initialization and config setup
+
+set -e
+
+echo "[init-config] Starting configuration initialization..."
+
+# Set user/group IDs
+if [ -n "$PUID" ] && [ "$PUID" != "911" ]; then
+    echo "[init-config] Setting UID to $PUID"
+    usermod -u "$PUID" abc 2>/dev/null || true
+fi
+
+if [ -n "$PGID" ] && [ "$PGID" != "911" ]; then
+    echo "[init-config] Setting GID to $PGID"
+    groupmod -g "$PGID" abc 2>/dev/null || true
+fi
+
+# Create required directories
+mkdir -p \
+    /app/www/storage/logs \
+    /app/www/storage/framework/{sessions,views,cache} \
+    /app/www/bootstrap/cache \
+    /app/extensions \
+    /app/extensions/installed \
+    /app/data/mysql \
+    /app/data/redis \
+    /app/data/backups/daily \
+    /app/data/backups/weekly \
+    /app/data/backups/monthly \
+    /app/logs/nginx \
+    /app/logs/php \
+    /app/logs/mariadb \
+    /app/logs/redis \
+    /app/logs/blueprint \
+    /config \
+    /run/php \
+    /var/run/mysqld
+
+# Check if this is first run
+if [ ! -f /config/.initialized ]; then
+    echo "[init-config] First run detected, initializing..."
+
+    # Generate passwords if not provided
+    if [ -z "$DB_PASSWORD" ]; then
+        DB_PASSWORD=$(openssl rand -base64 32 | tr -d '=/+' | head -c 32)
+        echo "DB_PASSWORD=${DB_PASSWORD}" >> /config/.env
+        echo "[init-config] Generated database password"
+    fi
+
+    if [ -z "$REDIS_PASSWORD" ]; then
+        REDIS_PASSWORD=$(openssl rand -base64 32 | tr -d '=/+' | head -c 32)
+        echo "REDIS_PASSWORD=${REDIS_PASSWORD}" >> /config/.env
+        echo "[init-config] Generated Redis password"
+    fi
+
+    # Copy default configs if they don't exist
+    [ ! -f /config/nginx.conf ] && cp /defaults/nginx.conf /config/nginx.conf
+    [ ! -f /config/site.conf ] && cp /defaults/site.conf /config/site.conf
+    [ ! -f /config/php.ini ] && cp /defaults/php.ini /config/php.ini
+    [ ! -f /config/php-fpm.conf ] && cp /defaults/php-fpm.conf /config/php-fpm.conf
+    [ ! -f /config/my.cnf ] && cp /defaults/my.cnf /config/my.cnf
+    [ ! -f /config/redis.conf ] && cp /defaults/redis.conf /config/redis.conf
+
+    # Generate Laravel app key later in init-database (Redis must be running)
+    if [ -f /app/www/.env.example ] && [ ! -f /app/www/.env ]; then
+        cp /app/www/.env.example /app/www/.env
+    fi
+
+    # Create .initialized flag
+    touch /config/.initialized
+    echo "[init-config] First-run initialization complete"
+else
+    echo "[init-config] Existing installation detected, skipping first-run setup"
+fi
+
+# Symlink config files to expected locations
+ln -sf /config/nginx.conf /etc/nginx/nginx.conf
+ln -sf /config/site.conf /etc/nginx/sites-available/default
+ln -sf /config/site.conf /etc/nginx/sites-enabled/default
+ln -sf /config/php.ini /etc/php/8.3/fpm/php.ini
+ln -sf /config/php-fpm.conf /etc/php/8.3/fpm/pool.d/www.conf
+ln -sf /config/my.cnf /etc/mysql/mariadb.conf.d/99-blueprint.cnf
+ln -sf /config/redis.conf /etc/redis/redis.conf
+
+# Fix permissions
+chown -R abc:abc /app/www /app/extensions /config /app/logs/nginx /app/logs/php /app/logs/blueprint
+chown -R mysql:mysql /app/data/mysql /var/run/mysqld /app/logs/mariadb
+chown -R redis:redis /app/data/redis /app/logs/redis
+chmod 775 /app/www/storage /app/www/bootstrap/cache 2>/dev/null || true
+chmod -R 775 /app/www/storage/ /app/www/bootstrap/cache/ 2>/dev/null || true
+
+echo "[init-config] Configuration ready"

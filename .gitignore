@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+
+# Environment files with secrets
+.env
+*.env.local
+
+# Logs
+*.log
+
+# Build artifacts
+.cache/
+
+# Gemini/Agent artifacts
+.gemini/

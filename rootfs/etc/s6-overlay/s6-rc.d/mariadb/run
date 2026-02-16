@@ -1,0 +1,31 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# mariadb: Start MariaDB server
+
+set -e
+
+echo "[mariadb] Starting MariaDB..."
+
+# Initialize database if data directory is empty
+if [ ! -d /app/data/mysql/mysql ]; then
+    echo "[mariadb] Initializing database directory..."
+    mysql_install_db \
+        --user=mysql \
+        --datadir=/app/data/mysql \
+        --auth-root-authentication-method=normal \
+        2>&1
+    echo "[mariadb] Database directory initialized"
+fi
+
+# Ensure correct ownership
+chown -R mysql:mysql /app/data/mysql /var/run/mysqld
+
+# Start MariaDB in foreground
+exec mysqld \
+    --user=mysql \
+    --datadir=/app/data/mysql \
+    --log-error=/app/logs/mariadb/error.log \
+    --bind-address=127.0.0.1 \
+    --port=3306 \
+    --skip-grant-tables=OFF \
+    --socket=/var/run/mysqld/mysqld.sock

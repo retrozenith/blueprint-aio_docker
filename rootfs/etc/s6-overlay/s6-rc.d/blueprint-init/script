@@ -1,0 +1,82 @@
+#!/command/with-contenv bash
+# shellcheck shell=bash
+# blueprint-init: Install Blueprint framework and auto-install extensions
+
+set -e
+
+echo "[blueprint-init] Starting Blueprint initialization..."
+
+cd /app/www
+
+# Install Blueprint framework if not already installed
+if [ ! -f /app/www/blueprint.sh ]; then
+    echo "[blueprint-init] Blueprint framework not found, installing..."
+
+    # Download latest Blueprint release from GitHub
+    BLUEPRINT_URL=$(curl -s https://api.github.com/repos/BlueprintFramework/framework/releases/latest \
+        | grep 'browser_download_url' \
+        | grep 'release.zip' \
+        | cut -d '"' -f 4)
+
+    if [ -n "$BLUEPRINT_URL" ]; then
+        echo "[blueprint-init] Downloading Blueprint from: $BLUEPRINT_URL"
+        wget -q "$BLUEPRINT_URL" -O /app/www/release.zip
+
+        echo "[blueprint-init] Extracting Blueprint..."
+        unzip -o /app/www/release.zip -d /app/www/
+        rm -f /app/www/release.zip
+
+        # Create .blueprintrc configuration
+        echo 'WEBUSER="abc"; OWNERSHIP="abc:abc"; USERSHELL="/bin/bash";' > /app/www/.blueprintrc
+
+        # Blueprint's blueprint.sh detects /.dockerenv and hardcodes FOLDER="/app"
+        # but our panel is at /app/www. Patch the script to use the correct path.
+        sed -i 's|FOLDER="/app"|FOLDER="/app/www"|g' /app/www/blueprint.sh
+
+        # Install yarn dependencies (required by Blueprint)
+        yarn install 2>/dev/null || true
+
+        # Run Blueprint setup
+        chmod +x /app/www/blueprint.sh
+        export BLUEPRINT__FOLDER="/app/www"
+        bash /app/www/blueprint.sh 2>&1 || {
+            echo "[blueprint-init] WARNING: Blueprint setup had issues, it may still work"
+        }
+
+        echo "[blueprint-init] Blueprint framework installed"
+    else
+        echo "[blueprint-init] WARNING: Could not determine Blueprint download URL"
+    fi
+else
+    echo "[blueprint-init] Blueprint framework already installed"
+fi
+
+# Auto-install extensions from /app/extensions/
+if [ -d /app/extensions ]; then
+    shopt -s nullglob
+    extensions=(/app/extensions/*.blueprint)
+    shopt -u nullglob
+
+    if [ ${#extensions[@]} -gt 0 ]; then
+        echo "[blueprint-init] Found ${#extensions[@]} extension(s) to install"
+
+        for ext in "${extensions[@]}"; do
+            ext_name=$(basename "$ext" .blueprint)
+            echo "[blueprint-init] Installing extension: $ext_name"
+
+            cp "$ext" /app/www/ 2>/dev/null || true
+
+            if blueprint -install "$ext_name" 2>&1; then
+                echo "[blueprint-init] ✓ ${ext_name} installed successfully"
+                mkdir -p /app/extensions/installed
+                mv "$ext" /app/extensions/installed/
+            else
+                echo "[blueprint-init] ✗ Failed to install ${ext_name}"
+            fi
+        done
+    else
+        echo "[blueprint-init] No new extensions to install"
+    fi
+fi
+
+echo "[blueprint-init] Blueprint initialization complete"
